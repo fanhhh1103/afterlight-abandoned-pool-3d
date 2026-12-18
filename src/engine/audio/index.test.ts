@@ -99,6 +99,23 @@ describe("room acoustics", () => {
     expect(20 * Math.log10(voice.mock.calls[1][3])).toBeCloseTo(-14);
   });
 
+  it("routes landings through the step bus and caps impact gain while extending wet splashes", async () => {
+    const { sound, hit, voice } = await listen();
+    sound.footstep("water", 1);
+    const bus = voice.mock.calls[0][0];
+    hit.mockClear();
+    sound.landing("tile", 3.5);
+    expect(voice.mock.calls[1].slice(0, 4)).toEqual([bus, expect.anything(), 0, 0.85]);
+    expect(hit.mock.calls[0][2]).toBe(42);
+    const light = hit.mock.calls[0][3];
+    hit.mockClear();
+    sound.landing("water", 7.2);
+    expect(voice.mock.calls[2].slice(0, 4)).toEqual([bus, expect.anything(), 0, 1.1]);
+    expect(hit.mock.calls[0][3]).toBeGreaterThan(light);
+    expect(hit.mock.calls[3][4]).toBeCloseTo(0.078);
+    expect(hit.mock.calls.slice(4)).toHaveLength(12);
+  });
+
   it("follows a 28 ms splash with twelve rising, tonal droplets", async () => {
     const { sound, hit } = await listen();
     sound.footstep("water", -1);

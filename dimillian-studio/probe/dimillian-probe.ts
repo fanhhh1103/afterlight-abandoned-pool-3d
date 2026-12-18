@@ -280,7 +280,7 @@ function mountDirectorHud(
   });
 
   const hint = document.createElement("div");
-  hint.textContent = "WASD 移动   ·   拖拽环视   ·   H 隐藏面板";
+  hint.textContent = "WASD 移动 · Space: 跳跃 · 拖拽环视 · H 隐藏面板";
   hint.style.cssText = "margin-top:6px;font-size:10px;color:#8e9ab0;";
 
   const toast = document.createElement("div");

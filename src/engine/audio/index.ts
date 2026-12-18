@@ -155,16 +155,25 @@ class Mix {
     }
   }
 
-  footstep(surface: Surface, side: number) {
+  contact(surface: Surface, side: number, landingSpeed = 0) {
     this.lastStep = this.ctx.currentTime;
     const pitch = 1 + 0.05 * side + (Math.random() - 0.5) * 0.14;
-    const hit = eventVoice(this.steps, this.noise, side * 0.18, 0.85 + Math.random() * 0.15, 7800);
-    // Heel compression, shoe body and delayed forefoot contact.
-    hit(0, 132 * pitch, 54, 0.075, 0.055);
-    hit(0.004, 255 * pitch, 135, 0.25, 0.065, 0.9);
-    hit(0.058, 410 * pitch, 180, 0.14, 0.075, 0.84);
+    // Both feet land centrally. Bound the level before the shared room sends.
+    const force = Math.min(1, landingSpeed / 7);
+    const level = landingSpeed ? 0.6 + 0.5 * force : 0.85 + Math.random() * 0.15;
+    const hit = eventVoice(this.steps, this.noise, side * 0.18, level, 7800);
+    if (landingSpeed) {
+      hit(0, 115 * pitch, 42, 0.11 + 0.14 * force, 0.17);
+      hit(0.005, 310 * pitch, 92, 0.38, 0.14, 0.85);
+      hit(0.024, 580 * pitch, 190, 0.23, 0.09, 1.1);
+    } else {
+      // Heel compression, shoe body and delayed forefoot contact.
+      hit(0, 132 * pitch, 54, 0.075, 0.055);
+      hit(0.004, 255 * pitch, 135, 0.25, 0.065, 0.9);
+      hit(0.058, 410 * pitch, 180, 0.14, 0.075, 0.84);
+    }
     if (surface === "water") {
-      hit(0.003, 2200, 3800, 0.55, 0.028, 2.4);
+      hit(0.003, 2200, 3800, 0.55 + 0.12 * force, 0.028 + 0.05 * force, 2.4);
       for (let i = 0; i < 12; i++) {
         const age = (i + Math.random()) / 12;
         const f = 750 + Math.random() * 1100;
@@ -231,7 +240,11 @@ export class Soundscape {
   }
 
   footstep(surface: Surface, side: number) {
-    this.mix?.footstep(surface, side);
+    this.mix?.contact(surface, side);
+  }
+
+  landing(surface: Surface, speed: number) {
+    this.mix?.contact(surface, 0, speed);
   }
 
   scuff(surface: Surface, side: number) {

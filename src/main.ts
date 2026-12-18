@@ -145,6 +145,14 @@ async function start() {
   });
   window.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof Element && e.target.matches("input, select, textarea")) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (e.repeat || frozen || !ready) return;
+      if (!audio.stream) unlock();
+      player.requestJump();
+      return;
+    }
     if (!e.repeat && !audio.stream) unlock();
     keys.add(e.code);
   });
@@ -179,6 +187,7 @@ async function start() {
       },
       onDeterministic(enabled) {
         frozen = enabled;
+        if (enabled) player.freeze();
         rebuild = true;
       },
       getAudioStream: () => audio.start(),
@@ -206,7 +215,7 @@ async function start() {
         drawCalls: renderer.info.render.calls,
         workerQueue: 0,
         workerDiscards: 0,
-        grounded: true,
+        grounded: player.grounded,
         footstepCount: player.footstepCount,
       }),
     },

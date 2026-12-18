@@ -162,3 +162,174 @@ describe("walking and bodycam", () => {
     ]);
   });
 });
+
+describe("Space jump", () => {
+  const rest = new Set<string>();
+
+  it("follows a 0.6125 m parabola at different frame rates and cannot jump again in midair", () => {
+    for (const fps of [10, 24, 60, 120]) {
+      const p = stand(1.79, 8.56);
+      const startY = p.pose.y;
+      p.requestJump();
+      for (let i = 1; i <= fps; i++) {
+        const t = i / fps;
+        if (t >= 0.2 && t <= 0.5) p.requestJump();
+        p.update(1 / fps, rest, audio);
+        expect(p.pose.y - startY).toBeCloseTo(Math.max(0, 3.5 * t - 5 * t ** 2), 7);
+        if (t < 0.7) expect(p.grounded).toBe(false);
+      }
+      expect(p.grounded).toBe(true);
+      expect(p.footstepCount).toBe(1);
+    }
+  });
+
+  it("silences strides, stop scuffs and camera gait while airborne and lands exactly once", () => {
+    const world = new Soundscape();
+    const step = vi.spyOn(world, "footstep");
+    const scuff = vi.spyOn(world, "scuff");
+    const landing = vi.spyOn(world, "landing");
+    const p = stand(-4, -2);
+    p.update(0.4, forward, world);
+    p.requestJump();
+    p.update(0.6, forward, world);
+    expect(p.grounded).toBe(false);
+    expect(p.pose.z).toBeCloseTo(-4.05);
+    expect(p.cameraPose(1, true)).toEqual(p.pose);
+    expect(p.footstepCount).toBe(0);
+    expect(step).not.toHaveBeenCalled();
+    expect(scuff).not.toHaveBeenCalled();
+    expect(landing).not.toHaveBeenCalled();
+    p.update(0.15, rest, world);
+    expect(p.grounded).toBe(true);
+    expect(p.footstepCount).toBe(1);
+    expect(landing).toHaveBeenCalledTimes(1);
+    expect(landing.mock.calls[0][0]).toBe("gravel");
+    expect(landing.mock.calls[0][1]).toBeCloseTo(3.5, 1);
+    expect(p.cameraPose(0, true).y).toBeLessThan(p.pose.y - 0.025);
+    expect(p.cameraPose(0, false)).toEqual(p.pose);
+    p.update(0.12, rest, world);
+    expect(p.cameraPose(0, true).y).toBeGreaterThan(p.pose.y);
+  });
+
+  it.each([
+    [5.7, 0, 2.15],
+    [8.23, 0.052, 2.13],
+  ])("arrests upward motion under the lintel or pipes at x=%s", (x, z, limit) => {
+    const p = stand(x, z);
+    p.requestJump();
+    let peak = 0;
+    for (let i = 0; i < 80; i++) {
+      const previous = p.pose.y;
+      p.update(1 / 120, rest, audio);
+      if (previous >= limit - 1e-6) expect(p.pose.y).toBeLessThan(previous);
+      expect(p.cameraPose(i / 120, true).y).toBeLessThanOrEqual(limit + 1e-6);
+      peak = Math.max(peak, p.pose.y);
+    }
+    expect(peak).toBeCloseTo(limit, 6);
+    expect(p.grounded).toBe(true);
+    expect(p.footstepCount).toBe(1);
+  });
+
+  it("resolves a moving head before entering the frame, and cannot pass through the wall beside it", () => {
+    for (const z of [0, 1]) {
+      const p = stand(4.6, z, east);
+      p.requestJump();
+      for (let i = 0; i < 12; i++) {
+        p.update(0.1, forward, audio);
+        if (p.pose.x >= 5.24) expect(p.pose.y).toBeLessThanOrEqual(2.15 + 1e-6);
+      }
+      expect(p.pose.x).toBeCloseTo(z === 0 ? 7.06 : 5.28);
+    }
+  });
+
+  it("clears the coping into deep water, absorbs a harder impact and cannot jump out through the wall", () => {
+    const world = new Soundscape();
+    const landing = vi.spyOn(world, "landing");
+    const p = stand(3.5, -3.8, -east);
+    p.requestJump();
+    for (let i = 0; i < 150; i++) {
+      p.update(1 / 120, forward, world);
+      expect(p.pose.y).toBeGreaterThanOrEqual(1.65 + floorHeight(p.pose.x, p.pose.z));
+      if (p.grounded) break;
+      expect(p.footstepCount).toBe(0);
+    }
+    expect(p.pose.x).toBeLessThan(1.5);
+    expect(p.pose.y).toBeCloseTo(0.2 - 3.8 / 13);
+    expect(p.footstepCount).toBe(1);
+    expect(landing.mock.calls[0][0]).toBe("water");
+    expect(landing.mock.calls[0][1]).toBeGreaterThan(6.8);
+    p.update(0.05, rest, world);
+    expect(p.cameraPose(0, true).y).toBeLessThan(p.pose.y - 0.06);
+    p.pose.yaw = east;
+    p.update(1, forward, world);
+    p.requestJump();
+    p.update(1, forward, world);
+    expect(p.pose.x).toBeCloseTo(2.98);
+    expect(p.grounded).toBe(true);
+  });
+
+  it.each([0, Math.PI])("lands on the sloping ramp travelling at yaw %s", (yaw) => {
+    const p = stand(-2.5, yaw === 0 ? 6.22 : 4.55, yaw);
+    p.requestJump();
+    p.update(0.25, forward, audio);
+    expect(p.grounded).toBe(false);
+    for (let i = 0; i < 120 && !p.grounded; i++) p.update(1 / 120, forward, audio);
+    expect(p.grounded).toBe(true);
+    expect(p.pose.z).toBeGreaterThan(4.1);
+    expect(p.pose.z).toBeLessThan(6.5);
+    expect(p.pose.y).toBeCloseTo(1.65 + floorHeight(p.pose.x, p.pose.z), 8);
+    expect(p.footstepCount).toBe(1);
+  });
+
+  it("buffers only the last 90 ms before contact without granting a second impulse in flight", () => {
+    for (const lead of [0.07, 0.11]) {
+      const p = stand(0, 8);
+      p.requestJump();
+      p.update(0.7 - lead, rest, audio);
+      p.requestJump();
+      p.update(lead + 0.04, rest, audio);
+      expect(p.footstepCount).toBe(1);
+      expect(p.grounded).toBe(lead > 0.09);
+      p.update(1, rest, audio);
+      expect(p.footstepCount).toBe(lead > 0.09 ? 1 : 2);
+    }
+  });
+
+  it("allows one late jump only within 90 ms of walking off the raised coping", () => {
+    for (const delay of [0.06, 0.11]) {
+      const p = stand(0, 7.92);
+      p.requestJump();
+      p.update(0.7, forward, audio);
+      expect(p.grounded).toBe(true);
+      expect(p.pose.y).toBeCloseTo(1.71);
+      for (let i = 0; i < 20 && p.grounded; i++) p.update(1 / 120, forward, audio);
+      expect(p.grounded).toBe(false);
+      p.update(delay, forward, audio);
+      const before = p.pose.y;
+      p.requestJump();
+      p.update(0.025, rest, audio);
+      expect(p.pose.y > before).toBe(delay < 0.09);
+      p.update(1.5, rest, audio);
+      expect(p.footstepCount).toBe(2);
+    }
+  });
+
+  it("clears flight, buffered jumps and landing motion on pose reset and deterministic freeze", () => {
+    const p = stand(1.79, 8.56);
+    const start = { ...p.pose };
+    for (const reset of [() => p.setPose(start), () => p.freeze()]) {
+      for (const elapsed of [0.23, 0.75]) {
+        p.requestJump();
+        p.update(elapsed, rest, audio);
+        p.requestJump();
+        const count = p.footstepCount;
+        reset();
+        expect(p.grounded).toBe(true);
+        expect(p.cameraPose(0, true)).toEqual(start);
+        p.update(0.8, rest, audio);
+        expect(p.pose).toEqual(start);
+        expect(p.footstepCount).toBe(count);
+      }
+    }
+  });
+});

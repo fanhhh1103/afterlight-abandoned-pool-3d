@@ -1,6 +1,6 @@
 # Afterlight · Abandoned Sunset Municipal Pool 3D (`afterlight-abandoned-pool-3d`)
 
-> **Live Demo / 在线试玩**：https://fanhhh1103.github.io/afterlight-abandoned-pool-3d/  
+> **Live Demo / 在线试玩**：https://fanhhh1103.github.io/afterlight-abandoned-pool-3d/<br>
 > Built with pure **GPT-6.3 Astra** — interactive 4K-capable browser 3D abandoned French municipal pool & industrial sand-filter CRT corridor using hybrid **offline C++17 5-bounce path-traced GI** + **Three.js WebGL 2**.
 
 ---
@@ -12,6 +12,7 @@
 | Key / 按键 | Action / 功能 |
 | --- | --- |
 | `W` `A` `S` `D` | First-person walk with 0.22 m circle collision & sub-step sliding / 第一人称走动（带真实碰撞与步态） |
+| `Space` | Jump once per press / Space: 跳跃。按住方向键可从池沿跃入池底，长按空格不会连跳。 |
 | Mouse Drag / 鼠标拖拽 | Look around / 环视四周 |
 | `G` | Toggle real-time 5-bounce Global Illumination (bounced sunlight) / 实时开关屋里反弹阳光 |
 | `F` | Toggle dynamic shadow-casting flashlight with single-bounce & doorway occlusion / 开关动态手电筒 |
@@ -38,6 +39,7 @@ Append `?start=<view>` to the live URL (add `&hud=0` to hide HUD):
 - **Anti-Sticker Procedural PBR & Specular Puddles**:
   - Only 3 flat seamless albedo base textures (`ceramic`, `concrete_plaster`, `rust_stain`); mortar seams, tile bevels, mineral deposits, water absorption darkening, and planar mirror puddles (`roughness 0.015`, Schlick Fresnel) are computed procedurally in GLSL.
   - Web Worker deterministic scatter of `100,000` ceramic/rubble instances with chunked frustum culling.
+- **Bodycam jump** — 3.5 m/s takeoff with 10 m/s² gravity gives 0.61 m of rise in the hall. A 90 ms input buffer and 90 ms grace after leaving a ledge help time jumps. The maintenance lintel and pipe rack limit headroom. Only ground contact triggers steps, with a deeper camera dip and a heavier thud or splash on longer drops.
 - **Zero-Asset Procedural Web Audio Soundscape**:
   - Synthesized 52/104 Hz sand-filter pump hum, 39 Hz tank pulsation, pipe flow, water drips, and 5-surface footsteps driven by real post-collision displacement, routed through dual convolution reverbs (`2.55s` pool hall vault ↔ `0.65s` tight filter corridor) with smooth `C¹` threshold blending.
 - **Live 6-Screen CRT Security Wall**:
@@ -52,7 +54,7 @@ npm install
 npm run dev
 ```
 
-Build & verify unit tests (`37/37` Vitest):
+Build & verify unit tests (`49/49` Vitest):
 
 ```bash
 npm run build
