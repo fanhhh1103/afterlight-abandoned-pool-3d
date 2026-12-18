@@ -1,0 +1,10 @@
+{
+  "width": 512, "height": 512, "spp": 512, "max_bounces": 5,
+  "probe_count": 320, "probe_grid": [8,4,10], "probe_spp": 96,
+  "threads": 8, "elapsed_sec": 296.723, "triangles": 9116, "bvh_nodes": 8449,
+  "charts": 33, "texels": 155834, "gutter": 2,
+  "mean_direct_rgb": [0.30554,0.202426,0.126052], "mean_bounce_rgb": [0.185211,0.152205,0.0709416],
+  "shaded_wall_texels": 9104, "shaded_wall_sunlit": 0, "shaded_wall_bounce_rgb": [0.245025,0.162111,0.0713529],
+  "corridor_ceiling_texels": 5888, "corridor_ceiling_lit_by_lamps": 0, "corridor_ceiling_bounce_rgb": [0.0221096,0.0258054,0.0213316],
+  "vault_at_ribs_rgb": [0.14578,0.125914,0.0744851], "vault_mid_bay_rgb": [0.282403,0.243298,0.145294]
+}
